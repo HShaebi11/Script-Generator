@@ -1,0 +1,6 @@
+/* Additional presentational refinements (separate file for clarity) */
+/* Hairline helpers */
+.hairline-top { border-top: 1px solid rgb(var(--c-line) / 0.6); }
+.hairline-bottom { border-bottom: 1px solid rgb(var(--c-line) / 0.6); }
+.small { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }

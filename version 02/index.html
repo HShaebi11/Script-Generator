@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GitHub Script Tag Generator</title>
+  <meta name="description" content="Paste any GitHub JS file URL → verify visibility → get a safe CDN <script> tag with optional commit pinning." />
+
+  <!-- Monochrome Token System (inspired by Tailwind B&W guide) -->
+  <style>
+    :root {
+      --c-bg: 255 255 255;
+      --c-surface: 248 248 248;
+      --c-elev: 242 242 242;
+      --c-text: 17 17 17;
+      --c-muted: 99 99 99;
+      --c-line: 230 230 230;
+      --c-ring: 17 17 17;
+      --c-interactive: 0 0 0;
+      --radius: 4px;
+      --gap: 8px;
+      --shadow-card: 0 1px 0 rgba(0,0,0,0.25);
+      --shadow-card-inset: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    :root.dark {
+      --c-bg: 0 0 0;
+      --c-surface: 12 12 12;
+      --c-elev: 18 18 18;
+      --c-text: 245 245 245;
+      --c-muted: 158 158 158;
+      --c-line: 36 36 36;
+      --c-ring: 245 245 245;
+      --c-interactive: 255 255 255;
+      --shadow-card: 0 1px 0 rgba(255,255,255,0.08);
+      --shadow-card-inset: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    /* Base */
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: rgb(var(--c-bg));
+      color: rgb(var(--c-text));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.45;
+    }
+    a { color: inherit; text-underline-offset: 2px; }
+    code, pre { font-family: inherit; }
+    /* Grid overlay (subtle 8px rhythm) */
+    .grid-overlay {
+      background-image:
+        linear-gradient(to right, rgba(var(--c-line), 0.08) 1px, rgba(0,0,0,0) 1px),
+        linear-gradient(to bottom, rgba(var(--c-line), 0.08) 1px, rgba(0,0,0,0) 1px);
+      background-size: 8px 8px, 8px 8px;
+    }
+    /* Layout */
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    header.sticky {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(4px);
+      background: rgb(var(--c-bg) / 0.9);
+      border-bottom: 1px solid rgb(var(--c-line));
+    }
+    .hbar { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+    .title { font-weight: 700; letter-spacing: -0.2px; }
+    .desc { color: rgb(var(--c-muted)); font-size: 13px; }
+    .header-left { display: flex; flex-direction: column; gap: 4px; }
+    /* Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
+    }
+    /* Cards */
+    .card { border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface)); border-radius: var(--radius); box-shadow: var(--shadow-card); }
+    .card > .card-h { display:flex; align-items:center; justify-content: space-between; gap: 8px; padding: 16px; border-bottom: 1px solid rgb(var(--c-line) / 0.6); }
+    .card > .card-b { padding: 16px; }
+    .card > .card-f { padding: 12px 16px; border-top: 1px solid rgb(var(--c-line) / 0.6); color: rgb(var(--c-muted)); font-size: 13px; }
+    /* Forms */
+    .field { margin-bottom: 16px; }
+    .label { display:block; font-size: 13px; color: rgb(var(--c-muted)); margin-bottom: 6px; }
+    .input, .select, .textarea {
+      width: 100%; padding: 10px 12px; border-radius: var(--radius);
+      border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface));
+      color: rgb(var(--c-text));
+    }
+    .textarea { min-height: 44px; resize: vertical; }
+    .help { display:block; font-size: 12px; color: rgb(var(--c-muted)); margin-top: 6px; }
+    .row { display:flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .radio-group, .check-group { display:flex; gap: 12px; flex-wrap: wrap; }
+    .radio, .check { display:flex; align-items:center; gap: 8px; font-size: 13px; color: rgb(var(--c-text)); }
+    /* Buttons */
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding: 8px 12px;
+      border-radius: var(--radius); border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface));
+      font-size: 14px; line-height:1; cursor:pointer; transition: transform 120ms ease, background 120ms ease;
+      box-shadow: var(--shadow-card);
+    }
+    .btn:hover { background: rgb(var(--c-elev)); }
+    .btn:active { transform: translateY(1px); }
+    .btn[disabled] { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: rgb(var(--c-text)); color: rgb(var(--c-bg)); border-color: rgb(var(--c-text)); }
+    .btn-primary:hover { background: rgb(var(--c-text) / 0.9); }
+    /* Focus Ring */
+    :is(.input, .select, .textarea, .btn, .toggle) :focus,
+    :is(.input, .select, .textarea, .btn, .toggle):focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgb(var(--c-ring) / 0.6);
+      border-color: transparent;
+    }
+    /* Status Banner */
+    .status { border: 2px solid rgb(var(--c-line)); border-radius: var(--radius); padding: 12px 14px; display:flex; gap: 12px; align-items:flex-start; }
+    .status .icon { font-weight: 700; }
+    .status.ok { border-style: solid; }
+    .status.warn { border-style: dashed; }
+    .status.error { border-color: rgb(var(--c-text)); }
+    .mono { font-family: inherit; }
+    .muted { color: rgb(var(--c-muted)); }
+    /* Code block */
+    pre.code { background: rgb(var(--c-elev) / 0.6); border: 1px solid rgb(var(--c-line)); border-radius: var(--radius); padding: 12px; overflow: auto; font-size: 13px; line-height: 1.5; }
+    .actions { display:flex; gap: 8px; align-items:center; margin-top: 8px; }
+    .badge { display:inline-flex; align-items:center; gap:6px; border:1px solid rgb(var(--c-line)); border-radius: 999px; padding:4px 8px; font-size:12px; color: rgb(var(--c-muted)); }
+    .small { font-size: 12px; }
+    /* Footer */
+    footer { border-top: 1px solid rgb(var(--c-line)); margin-top: 24px; }
+    /* Modal */
+    .modal { position: fixed; inset: 0; display:none; place-items: center; padding:16px; background: rgb(var(--c-bg) / 0.6); backdrop-filter: blur(2px); }
+    .modal[open] { display:grid; }
+    .modal-card { width: 100%; max-width: 640px; background: rgb(var(--c-surface)); border: 1px solid rgb(var(--c-line)); border-radius: 12px; box-shadow: var(--shadow-card); }
+    .modal-h { display:flex; align-items:center; justify-content: space-between; border-bottom: 1px solid rgb(var(--c-line) / 0.6); padding: 12px 16px; }
+    .modal-b { padding: 16px; }
+    .kbd { padding:2px 6px; border:1px solid rgb(var(--c-line)); border-radius:6px; font-size:12px; }
+    /* Utilities */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+  <script>
+    // Respect prefers-color-scheme on first paint unless stored
+    (function() {
+      const key = 'pref-theme';
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        document.documentElement.classList.toggle('dark', saved === 'dark');
+      } else {
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', prefersDark);
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="grid-overlay">
+  <header class="sticky">
+    <div class="container hbar">
+      <div class="header-left">
+        <div class="title">GitHub Script Tag Generator</div>
+        <div class="desc">Paste a GitHub JS file URL → verify → get a safe CDN &lt;script&gt; tag (jsDelivr by default) with optional commit pinning.</div>
+      </div>
+      <div class="row" role="group" aria-label="View controls">
+        <button id="toggle-theme" class="btn" aria-pressed="false" title="Toggle dark/light (persisted)">
+          <span aria-hidden>◐</span><span class="sr-only">Toggle theme</span>
+        </button>
+        <button id="open-help" class="btn" title="View help (Esc to close)">
+          <span aria-hidden>?</span><span class="sr-only">Open help</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="app">
+    <div class="main-grid">
+      <!-- Controls Panel -->
+      <section class="card" id="controls-card">
+        <div class="card-h">
+          <h2 class="mono">Controls</h2>
+          <span class="badge"><span aria-hidden>⌘</span><span>Enter to Generate</span></span>
+        </div>
+        <div class="card-b">
+          <form id="form" aria-describedby="form-help">
+            <div class="field">
+              <label for="url" class="label">GitHub URL</label>
+              <textarea id="url" name="url" class="textarea" placeholder="https://github.com/owner/repo/blob/main/path/file.js" aria-describedby="url-help" required></textarea>
+              <small id="url-help" class="help">Accepts GitHub blob/raw URLs and raw.githubusercontent.com (supports <code>refs/heads/&lt;branch&gt;</code>).</small>
+            </div>
+
+            <div class="field">
+              <span class="label">Script type</span>
+              <div class="radio-group" role="radiogroup" aria-label="Script type">
+                <label class="radio"><input type="radio" name="stype" value="module" checked> Module</label>
+                <label class="radio"><input type="radio" name="stype" value="classic"> Classic</label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="label" for="host">CDN Host</label>
+              <select id="host" class="select" aria-describedby="host-help">
+                <option value="jsdelivr">jsDelivr (default)</option>
+                <option value="unpkg">unpkg (npm package required)</option>
+                <option value="raw">raw (not recommended)</option>
+              </select>
+              <small id="host-help" class="help">Prefer jsDelivr for reliability and proper MIME for ES modules.</small>
+            </div>
+
+            <div class="field">
+              <label class="label" for="ref">Ref override (optional)</label>
+              <input id="ref" class="input" placeholder="commit SHA / tag / branch" aria-describedby="ref-help">
+              <small id="ref-help" class="help">Leave blank to use parsed branch or the repo default branch.</small>
+            </div>
+
+            <div class="field check-group">
+              <label class="check"><input type="checkbox" id="pin" checked> Pin to commit if available</label>
+            </div>
+
+            <div class="row" style="margin-top:12px">
+              <button type="submit" class="btn btn-primary" id="generate">Generate</button>
+              <button type="button" class="btn" id="reset">Reset</button>
+            </div>
+            <small id="form-help" class="help">We make no requests until you click Generate. Your last inputs are saved locally.</small>
+          </form>
+        </div>
+        <div class="card-f small">
+          Tip: For Webflow, paste into <em>Site Settings → Custom Code</em> (Head/Footer) or use an <em>Embed</em> element.
+        </div>
+      </section>
+
+      <!-- Output & Diagnostics -->
+      <section class="stack">
+        <article class="card" id="status-card">
+          <div class="card-h">
+            <h2 class="mono">Status</h2>
+            <span class="badge" id="rate-badge" title="GitHub unauthenticated rate limits ~60/hr">rate</span>
+          </div>
+          <div class="card-b">
+            <div id="status" class="status info" role="status" aria-live="polite">
+              <div class="icon" aria-hidden>ℹ︎</div>
+              <div>
+                <div class="mono" id="status-head">Idle</div>
+                <div class="muted small" id="status-body">Paste a URL and click Generate.</div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" id="result-card">
+          <div class="card-h">
+            <h2 class="mono">Result</h2>
+            <div class="row">
+              <label for="preset" class="sr-only">Template preset</label>
+              <select id="preset" class="select small" title="Wrap snippet in a template">
+                <option value="plain">Plain HTML</option>
+                <option value="webflow-embed">Webflow Embed</option>
+                <option value="head">Head (HTML)</option>
+                <option value="footer">Footer (HTML)</option>
+              </select>
+              <button class="btn small" id="copy">Copy</button>
+            </div>
+          </div>
+          <div class="card-b">
+            <pre class="code" id="snippet" tabindex="0" aria-label="Generated code snippet"><code><!-- generated snippet appears here --></code></pre>
+            <div class="actions small muted" id="copy-msg" aria-live="polite"></div>
+            <div class="small muted" style="margin-top:8px">Modules need proper ESM + MIME. jsDelivr is OK; <code>raw</code> may set <code>text/plain</code> → ESM can fail.</div>
+          </div>
+        </article>
+
+        <article class="card" id="details-card">
+          <div class="card-h"><h2 class="mono">Details</h2></div>
+          <div class="card-b small">
+            <table style="width:100%; border-collapse: collapse; font-size: 13px">
+              <tbody id="details">
+                <!-- rows added here -->
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card" id="log-card">
+          <div class="card-h">
+            <h2 class="mono">Log</h2>
+            <button class="btn small" id="clear-log" title="Clear log">Clear</button>
+          </div>
+          <div class="card-b">
+            <ul id="log" class="small" style="list-style: none; padding-left: 0; margin:0; display:flex; flex-direction:column; gap:8px;">
+              <!-- log items -->
+            </ul>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <footer class="container small muted" style="padding:16px 0 32px">
+      <div>Notes: GitHub unauthenticated limit ~60 req/hour. <code>raw.githubusercontent.com</code> may serve <code>text/plain</code>; modules can break. See jsDelivr docs for details.</div>
+    </footer>
+  </main>
+
+  <!-- Help Modal -->
+  <dialog class="modal" id="help-modal">
+    <div class="modal-card">
+      <div class="modal-h">
+        <strong>Quick Help</strong>
+        <button class="btn small" data-close-modal aria-label="Close help">✕</button>
+      </div>
+      <div class="modal-b small">
+        <p><strong>Accepted URLs</strong></p>
+        <pre class="code"><code>https://github.com/&lt;owner&gt;/&lt;repo&gt;/blob/&lt;branch&gt;/path/file.js
+https://github.com/&lt;owner&gt;/&lt;repo&gt;/raw/&lt;branch&gt;/path/file.js
+https://raw.githubusercontent.com/&lt;owner&gt;/&lt;repo&gt;/&lt;branch&gt;/path/file.js
+https://raw.githubusercontent.com/&lt;owner&gt;/&lt;repo&gt;/refs/heads/&lt;branch&gt;/path/file.js</code></pre>
+        <p style="margin-top:8px"><strong>Keyboard:</strong> <span class="kbd">Cmd/Ctrl</span>+<span class="kbd">Enter</span> Generate · <span class="kbd">Esc</span> Close</p>
+        <p style="margin-top:8px"><strong>Unpkg:</strong> expects an <em>npm package name</em>. We format <code>owner-repo</code> but you must publish to npm for it to resolve.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
