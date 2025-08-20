@@ -1,0 +1,191 @@
+<!doctype html>
+<html class="dark" lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GitHub Script Tag Generator</title>
+  <meta name="color-scheme" content="dark light">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: {
+        bg: 'rgb(var(--c-bg) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        elev: 'rgb(var(--c-elev) / <alpha-value>)',
+        text: 'rgb(var(--c-text) / <alpha-value>)',
+        muted: 'rgb(var(--c-muted) / <alpha-value>)',
+        line: 'rgb(var(--c-line) / <alpha-value>)',
+        ring: 'rgb(var(--c-ring) / <alpha-value>)',
+        interactive: 'rgb(var(--c-interactive) / <alpha-value>)',
+      } } }
+    }
+  </script>
+  <style>
+    :root { --c-bg:255 255 255; --c-surface:248 248 248; --c-elev:242 242 242; --c-text:17 17 17; --c-muted:99 99 99; --c-line:230 230 230; --c-ring:17 17 17; --c-interactive:0 0 0; }
+    :root.dark { --c-bg:0 0 0; --c-surface:12 12 12; --c-elev:18 18 18; --c-text:245 245 245; --c-muted:158 158 158; --c-line:36 36 36; --c-ring:245 245 245; --c-interactive:255 255 255; }
+  </style>
+</head>
+<body class="bg-bg text-text antialiased">
+  <div class="grid-surface" aria-hidden="true"></div>
+  <div class="container">
+    <header>
+      <div class="header-inner">
+        <div>
+          <h1>GitHub Script Tag Generator</h1>
+          <p class="sub">Paste a GitHub JS link → verify public → generate a safe CDN <code>&lt;script&gt;</code> tag (jsDelivr by default) with optional commit pin.</p>
+        </div>
+        <div>
+          <label class="theme-toggle" for="themeToggle">
+            <input id="themeToggle" type="checkbox" role="switch" aria-label="Toggle light mode" />
+            <span>Light mode</span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="workspace" role="region" aria-label="Workspace grid">
+        <!-- LEFT: Controls -->
+        <section class="card" aria-labelledby="controlsTitle">
+          <div class="card-header">
+            <h2 class="card-title" id="controlsTitle">Controls</h2>
+          </div>
+          <div class="card-body">
+            <form id="generatorForm">
+              <div class="field">
+                <label for="urlInput">GitHub URL</label>
+                <input id="urlInput" type="url" placeholder="https://github.com/owner/repo/blob/main/path/to/file.js" aria-describedby="urlHelp" required />
+                <div id="urlHelp" class="help">Accepts GitHub blob/raw or raw.githubusercontent.com URLs.</div>
+              </div>
+
+              <div class="row two">
+                <div class="field">
+                  <span id="scriptTypeLabel">Script type</span>
+                  <div class="radio-group" role="radiogroup" aria-labelledby="scriptTypeLabel">
+                    <label><input type="radio" name="scriptType" value="module" checked /> Module</label>
+                    <label><input type="radio" name="scriptType" value="classic" /> Classic</label>
+                  </div>
+                  <div class="help">Modules require proper ESM + MIME. jsDelivr is safe.</div>
+                </div>
+
+                <div class="field">
+                  <label for="hostSelect">CDN host</label>
+                  <select id="hostSelect" aria-describedby="hostHelp">
+                    <option value="jsdelivr" selected>jsDelivr (default)</option>
+                    <option value="unpkg">unpkg (npm packages only)</option>
+                    <option value="raw">raw (not recommended)</option>
+                  </select>
+                  <div id="hostHelp" class="help">Prefer jsDelivr for correct MIME + caching.</div>
+                </div>
+              </div>
+
+              <div class="row two">
+                <div class="field">
+                  <label for="refOverride">Ref override (optional)</label>
+                  <input id="refOverride" type="text" placeholder="Commit SHA, tag, or branch" aria-describedby="refHelp" />
+                  <div id="refHelp" class="help">If set, takes precedence over parsed/default ref.</div>
+                </div>
+                <div class="field">
+                  <span id="pinLabel">Pinning</span>
+                  <div class="check-group" aria-labelledby="pinLabel">
+                    <label><input id="pinToCommit" type="checkbox" /> Pin to commit if available</label>
+                  </div>
+                  <div class="help">Resolves branch/tag to an immutable commit SHA.</div>
+                </div>
+              </div>
+
+              <div class="actions">
+                <button id="generateBtn" type="submit" class="btn btn-primary">Generate</button>
+                <button id="resetBtn" type="button" class="btn btn-ghost">Reset</button>
+              </div>
+
+              <div class="help">Shortcut: Ctrl/Cmd + Enter to generate.</div>
+            </form>
+          </div>
+        </section>
+
+        <!-- RIGHT: Output & Diagnostics -->
+        <section class="stack">
+          <div class="card" aria-live="polite" role="status">
+            <div id="statusBanner" class="status ok">Ready.</div>
+          </div>
+
+          <section class="card" aria-labelledby="resultTitle">
+            <div class="card-header">
+              <h2 class="card-title" id="resultTitle">Result</h2>
+              <div class="actions">
+                <label for="presetSelect" class="visually-hidden" style="position:absolute;left:-9999px;">Template preset</label>
+                <select id="presetSelect" class="btn btn-ghost btn-inline" title="Template preset">
+                  <option value="plain" selected>Plain HTML</option>
+                  <option value="webflow">Webflow Embed</option>
+                  <option value="head">Head snippet</option>
+                  <option value="footer">Footer snippet</option>
+                </select>
+                <button id="copyBtn" class="btn btn-ghost btn-inline" type="button">Copy</button>
+                <span id="copiedToast" class="help" aria-live="polite" style="display:none;">Copied</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <pre><code id="outputCode">&lt;!-- Generate to see your snippet here --&gt;</code></pre>
+              <div class="help" style="margin-top:8px;">
+                Webflow tip: Paste into <em>Site settings → Custom Code</em>, <em>Page settings → Footer</em>, or use an <em>Embed</em> element.
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="detailsTitle">
+            <div class="card-header">
+              <h2 class="card-title" id="detailsTitle">Details</h2>
+            </div>
+            <div class="card-body">
+              <table class="kv" id="detailsTable">
+                <tbody>
+                  <tr><th>Owner</th><td>—</td></tr>
+                  <tr><th>Repo</th><td>—</td></tr>
+                  <tr><th>Parsed ref</th><td>—</td></tr>
+                  <tr><th>Resolved ref</th><td>—</td></tr>
+                  <tr><th>Path</th><td>—</td></tr>
+                  <tr><th>CDN host</th><td>—</td></tr>
+                  <tr><th>CDN URL</th><td>—</td></tr>
+                  <tr><th>Visibility</th><td>—</td></tr>
+                  <tr><th>Default branch</th><td>—</td></tr>
+                </tbody>
+              </table>
+              <div class="help" style="margin-top:8px;">
+                Import maps (modules): If you import third-party ESM like <code>three</code>, map it explicitly.
+              </div>
+              <pre style="margin-top:8px;"><code>{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@latest/build/three.module.js"
+  }
+}</code></pre>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="logTitle">
+            <div class="card-header">
+              <h2 class="card-title" id="logTitle">Log</h2>
+              <div class="actions">
+                <button id="clearLogBtn" type="button" class="btn btn-ghost btn-inline">Clear</button>
+                <span class="help">ESC collapses</span>
+              </div>
+            </div>
+            <details class="log" id="logDetails" open>
+              <summary class="card-body" style="cursor:pointer;padding-bottom:8px;">Events (parse → fetch → decision)</summary>
+              <div class="log-body" id="logBody" aria-live="polite"></div>
+            </details>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      Notes: Unauthenticated GitHub API ≈ 60 req/hr per IP. <code>raw.githubusercontent.com</code> can serve <code>text/plain</code> (ESM may fail). Prefer jsDelivr for safe MIME + caching.
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
